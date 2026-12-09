@@ -1085,18 +1085,33 @@
       }
 
       async function handleSignIn() {
-        if (!auth || !googleProvider) return;
+        if (!auth || !googleProvider) {
+          setRegisterFeedback('Firebase 인증을 초기화하는 중입니다. 잠시 후 다시 클릭해 주세요.', 'error');
+          return;
+        }
         try {
-          await signInWithPopup(auth, googleProvider);
           setRegisterFeedback('');
+          await signInWithPopup(auth, googleProvider);
         } catch (error) {
           console.error('Sign-in failed:', error);
-          setRegisterFeedback('Google 로그인에 실패했습니다. 팝업 허용 여부를 확인해 주세요.', 'error');
+          const code = error && error.code ? error.code : '';
+          if (code === 'auth/popup-blocked') {
+            setRegisterFeedback('브라우저 팝업이 차단되었습니다. 팝업 허용 후 다시 시도해 주세요.', 'error');
+          } else if (code === 'auth/popup-closed-by-user') {
+            setRegisterFeedback('로그인 창이 닫혔습니다. 다시 시도해 주세요.', 'error');
+          } else if (code === 'auth/unauthorized-domain') {
+            setRegisterFeedback('현재 도메인이 Firebase 인증 허용 도메인에 등록되어 있지 않습니다.', 'error');
+          } else {
+            setRegisterFeedback('Google 로그인에 실패했습니다. 팝업 허용 여부와 네트워크를 확인해 주세요.', 'error');
+          }
         }
       }
 
       authActionBtn.addEventListener('click', async () => {
-        if (!auth) return;
+        if (!auth) {
+          setRegisterFeedback('Firebase 인증을 초기화하는 중입니다. 잠시 후 다시 클릭해 주세요.', 'error');
+          return;
+        }
         if (currentUser) {
           await signOut(auth);
         } else {
@@ -1162,6 +1177,43 @@
         searchQuery = event.target.value;
         renderItems();
       });
+
+      async function initFirebase() {
+        try {
+          const cfg = await fetch('/firebase-applet-config.json').then((r) => {
+            if (!r.ok) throw new Error('Firebase configuration could not be loaded.');
+            return r.json();
+          });
+          const app = initializeApp(cfg);
+          auth = getAuth(app);
+          googleProvider = new GoogleAuthProvider();
+          db = getFirestore(app, cfg.firestoreDatabaseId);
+
+          onAuthStateChanged(auth, (user) => {
+            currentUser = user;
+            authReady = true;
+            syncAuthUI();
+            if (user) {
+              subscribeLostItems(user.uid);
+            } else {
+              if (unsubscribeItems) {
+                unsubscribeItems();
+                unsubscribeItems = null;
+              }
+              allItems = [];
+              updateKpis();
+              renderItems();
+            }
+          });
+
+          testConnection();
+        } catch (error) {
+          console.error('Firebase initialization error:', error);
+          authReady = true;
+          setRegisterFeedback('Firebase 설정을 불러오지 못했습니다. 구성 파일을 확인해 주세요.', 'error');
+          listEmptyState.textContent = 'Firebase 설정을 불러오지 못했습니다. 구성 파일을 확인해 주세요.';
+        }
+      }
 
       initFirebase();
     </script>
