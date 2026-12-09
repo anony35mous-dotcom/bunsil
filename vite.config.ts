@@ -14,7 +14,17 @@ export default defineConfig(() => {
       // in production builds. Do not remove.
       {
         name: 'copy-unbundled-src-assets',
-        apply: 'build',
+        transformIndexHtml(html: string): string {
+          const firebaseConfigPath = path.resolve(__dirname, 'firebase-applet-config.json');
+          if (!fs.existsSync(firebaseConfigPath)) {
+            return html;
+          }
+          const configJson = fs.readFileSync(firebaseConfigPath, 'utf-8').trim();
+          return html.replace(
+            /(<script id="firebase-config" type="application\/json">)[\s\S]*?(<\/script>)/,
+            `$1\n${configJson}\n    $2`
+          );
+        },
         closeBundle(error?: Error): void {
           if (error) {
             return;
