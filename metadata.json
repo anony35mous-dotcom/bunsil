@@ -1,0 +1,6 @@
+{
+  "name": "분실물 보관 및 기한 관리 시스템",
+  "description": "분실물 등록, Firestore 기반 보관 현황 관리 및 보관 기한·이관 대상 계산을 지원하는 단일 HTML 관리 도구입니다.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
